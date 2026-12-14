@@ -1,0 +1,329 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidLanguage(lang) {
+      return lang is string && lang in ['English', 'Hindi', 'Telugu'];
+    }
+
+    function isValidTone(tone) {
+      return tone is string && tone in ['Friendly', 'Professional', 'Casual', 'Polite', 'Persuasive'];
+    }
+
+    function isValidResponseLength(len) {
+      return len is string && len in ['Short', 'Medium', 'Detailed'];
+    }
+
+    function isValidAvailability(status) {
+      return status is string && status in ['In Stock', 'Low Stock', 'Out of Stock', 'Made to Order'];
+    }
+
+    function isValidFeedbackRating(rating) {
+      return rating is string && rating in ['none', 'up', 'down'];
+    }
+
+    function isValidProfile(data, userId) {
+      return data.keys().hasAll(['uid', 'fullName', 'email', 'timezone', 'currency', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'fullName', 'email', 'timezone', 'currency', 'createdAt', 'updatedAt'])
+        && data.uid is string && data.uid == userId && data.uid == request.auth.uid && isValidId(data.uid)
+        && data.fullName is string && data.fullName.size() >= 1 && data.fullName.size() <= 120
+        && data.email is string && data.email.size() >= 3 && data.email.size() <= 254
+        && data.timezone is string && data.timezone.size() >= 1 && data.timezone.size() <= 64
+        && data.currency is string && data.currency.size() >= 3 && data.currency.size() <= 10
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidBusiness(data, businessId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'businessName', 'businessType', 'description',
+          'location', 'website', 'contactInformation', 'defaultLanguage',
+          'defaultTone', 'deliveryPolicy', 'returnPolicy', 'refundPolicy',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'businessName', 'businessType', 'description',
+          'location', 'website', 'contactInformation', 'defaultLanguage',
+          'defaultTone', 'deliveryPolicy', 'returnPolicy', 'refundPolicy',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == businessId && isValidId(data.id)
+        && data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && data.businessName is string && data.businessName.size() >= 1 && data.businessName.size() <= 120
+        && data.businessType is string && data.businessType.size() >= 1 && data.businessType.size() <= 80
+        && data.description is string && data.description.size() <= 1200
+        && data.location is string && data.location.size() <= 160
+        && data.website is string && data.website.size() <= 240
+        && data.contactInformation is string && data.contactInformation.size() <= 240
+        && isValidLanguage(data.defaultLanguage)
+        && isValidTone(data.defaultTone)
+        && data.deliveryPolicy is string && data.deliveryPolicy.size() <= 1200
+        && data.returnPolicy is string && data.returnPolicy.size() <= 1200
+        && data.refundPolicy is string && data.refundPolicy.size() <= 1200
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFaq(data, faqId) {
+      return data.keys().hasAll(['id', 'userId', 'businessId', 'question', 'answer', 'category', 'createdAt', 'updatedAt'])
+        && data.keys().hasOnly(['id', 'userId', 'businessId', 'question', 'answer', 'category', 'createdAt', 'updatedAt'])
+        && data.id is string && data.id == faqId && isValidId(data.id)
+        && data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && data.businessId is string && isValidId(data.businessId)
+        && data.question is string && data.question.size() >= 1 && data.question.size() <= 500
+        && data.answer is string && data.answer.size() >= 1 && data.answer.size() <= 2000
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data, productId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'businessId', 'productName', 'description',
+          'price', 'currency', 'availabilityStatus', 'category',
+          'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'businessId', 'productName', 'description',
+          'price', 'currency', 'availabilityStatus', 'category',
+          'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == productId && isValidId(data.id)
+        && data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && data.businessId is string && isValidId(data.businessId)
+        && data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 160
+        && data.description is string && data.description.size() <= 1200
+        && (data.price is int || data.price is float) && data.price >= 0 && data.price <= 10000000
+        && data.currency is string && data.currency.size() >= 3 && data.currency.size() <= 10
+        && isValidAvailability(data.availabilityStatus)
+        && data.category is string && data.category.size() >= 1 && data.category.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidGeneration(data, generationId) {
+      return data.keys().hasAll([
+          'id', 'userId', 'businessId', 'customerMessage', 'generatedReply',
+          'language', 'tone', 'responseLength', 'model', 'feedbackRating',
+          'feedbackText', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'id', 'userId', 'businessId', 'customerMessage', 'generatedReply',
+          'language', 'tone', 'responseLength', 'model', 'feedbackRating',
+          'feedbackText', 'createdAt', 'updatedAt'
+        ])
+        && data.id is string && data.id == generationId && isValidId(data.id)
+        && data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && data.businessId is string && isValidId(data.businessId)
+        && data.customerMessage is string && data.customerMessage.size() >= 1 && data.customerMessage.size() <= 2500
+        && data.generatedReply is string && data.generatedReply.size() >= 1 && data.generatedReply.size() <= 4000
+        && isValidLanguage(data.language)
+        && isValidTone(data.tone)
+        && isValidResponseLength(data.responseLength)
+        && data.model is string && data.model.size() >= 1 && data.model.size() <= 80
+        && isValidFeedbackRating(data.feedbackRating)
+        && data.feedbackText is string && data.feedbackText.size() <= 500
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidSubscriptionCreate(data, userId) {
+      return data.keys().hasAll(['userId', 'planName', 'status', 'dailyLimit', 'provider', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'planName', 'status', 'dailyLimit', 'provider', 'updatedAt'])
+        && data.userId is string && data.userId == userId && data.userId == request.auth.uid && isValidId(data.userId)
+        && data.planName == 'FREE'
+        && data.status == 'active'
+        && data.dailyLimit == 10
+        && data.provider == 'manual'
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidUsageDaily(data, usageKey) {
+      return data.keys().hasAll(['userId', 'dateKey', 'count', 'updatedAt'])
+        && data.keys().hasOnly(['userId', 'dateKey', 'count', 'updatedAt'])
+        && isValidId(usageKey)
+        && data.userId is string && data.userId == request.auth.uid && isValidId(data.userId)
+        && data.dateKey is string && data.dateKey.size() == 10 && data.dateKey.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && usageKey == (data.userId + '_' + data.dateKey)
+        && data.count is int && data.count >= 0 && data.count <= 500
+        && data.updatedAt is timestamp;
+    }
+
+    function ownsBusiness(businessId) {
+      return exists(/databases/$(database)/documents/businesses/$(businessId))
+        && get(/databases/$(database)/documents/businesses/$(businessId)).data.userId == request.auth.uid;
+    }
+
+    match /test/{docId} {
+      allow get: if docId == 'connection';
+      allow list, write: if false;
+    }
+
+    match /profiles/{userId} {
+      allow get: if isVerified() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isValidProfile(incoming(), userId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(userId)
+        && isValidProfile(incoming(), userId)
+        && existing().uid == request.auth.uid
+        && incoming().uid == existing().uid
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['fullName', 'timezone', 'currency', 'updatedAt']);
+      allow delete: if false;
+    }
+
+    match /businesses/{businessId} {
+      allow get: if isVerified() && isValidId(businessId) && existing().userId == request.auth.uid;
+      allow list: if isVerified() && resource.data.userId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(businessId)
+        && isValidBusiness(incoming(), businessId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidId(businessId)
+        && isValidBusiness(incoming(), businessId)
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().id == existing().id
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'businessName', 'businessType', 'description', 'location', 'website',
+          'contactInformation', 'defaultLanguage', 'defaultTone', 'deliveryPolicy',
+          'returnPolicy', 'refundPolicy', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(businessId) && existing().userId == request.auth.uid;
+    }
+
+    match /faqs/{faqId} {
+      allow get: if isVerified() && isValidId(faqId) && existing().userId == request.auth.uid;
+      allow list: if isVerified() && resource.data.userId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(faqId)
+        && isValidFaq(incoming(), faqId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsBusiness(incoming().businessId);
+      allow update: if isVerified()
+        && isValidId(faqId)
+        && isValidFaq(incoming(), faqId)
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().id == existing().id
+        && incoming().businessId == existing().businessId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['question', 'answer', 'category', 'updatedAt']);
+      allow delete: if isVerified() && isValidId(faqId) && existing().userId == request.auth.uid;
+    }
+
+    match /products/{productId} {
+      allow get: if isVerified() && isValidId(productId) && existing().userId == request.auth.uid;
+      allow list: if isVerified() && resource.data.userId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(productId)
+        && isValidProduct(incoming(), productId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsBusiness(incoming().businessId);
+      allow update: if isVerified()
+        && isValidId(productId)
+        && isValidProduct(incoming(), productId)
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().id == existing().id
+        && incoming().businessId == existing().businessId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly([
+          'productName', 'description', 'price', 'currency', 'availabilityStatus', 'category', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(productId) && existing().userId == request.auth.uid;
+    }
+
+    match /generations/{generationId} {
+      allow get: if isVerified() && isValidId(generationId) && existing().userId == request.auth.uid;
+      allow list: if isVerified() && resource.data.userId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidId(generationId)
+        && isValidGeneration(incoming(), generationId)
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time
+        && ownsBusiness(incoming().businessId);
+      allow update: if isVerified()
+        && isValidId(generationId)
+        && isValidGeneration(incoming(), generationId)
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().id == existing().id
+        && incoming().businessId == existing().businessId
+        && incoming().customerMessage == existing().customerMessage
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          incoming().diff(existing()).affectedKeys().hasOnly(['generatedReply', 'updatedAt']) ||
+          incoming().diff(existing()).affectedKeys().hasOnly(['feedbackRating', 'feedbackText', 'updatedAt'])
+        );
+      allow delete: if isVerified() && isValidId(generationId) && existing().userId == request.auth.uid;
+    }
+
+    match /subscriptions/{userId} {
+      allow get: if isVerified() && isValidId(userId) && request.auth.uid == userId;
+      allow list: if false;
+      allow create: if isVerified()
+        && isValidId(userId)
+        && isValidSubscriptionCreate(incoming(), userId)
+        && incoming().updatedAt == request.time;
+      allow update, delete: if false;
+    }
+
+    match /usage_daily/{usageKey} {
+      allow get: if isVerified() && isValidId(usageKey) && existing().userId == request.auth.uid;
+      allow list: if isVerified() && resource.data.userId == request.auth.uid;
+      allow create: if isVerified()
+        && isValidUsageDaily(incoming(), usageKey)
+        && incoming().count <= 1
+        && incoming().updatedAt == request.time;
+      allow update: if isVerified()
+        && isValidUsageDaily(incoming(), usageKey)
+        && existing().userId == request.auth.uid
+        && incoming().userId == existing().userId
+        && incoming().dateKey == existing().dateKey
+        && incoming().count == existing().count + 1
+        && incoming().updatedAt == request.time
+        && incoming().diff(existing()).affectedKeys().hasOnly(['count', 'updatedAt']);
+      allow delete: if false;
+    }
+  }
+}

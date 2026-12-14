@@ -1,0 +1,6 @@
+{
+  "name": "ReplyPilot AI",
+  "description": "3D AI-powered customer reply studio and business knowledge engine for small businesses.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
